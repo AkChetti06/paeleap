@@ -253,12 +253,6 @@ def render_image_workspace(field, label, lang, *, demo=False):
         return
     _prepare_album(result)
 
-    if demo and not result.get('manual_photo_order') and result.get('image') is None:
-        try:
-            save_photo_order(result, _read_sample())
-        except (ValueError, OSError):
-            st.warning(label('The example photos could not be loaded.', '暂时无法载入示例图片。'))
-
     index = 0 if lang == '中文' else 1
     platform = brief.get('platform', DEFAULT_PLATFORM)
     settings = result.get('image_settings', {})

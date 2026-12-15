@@ -296,7 +296,20 @@ with st.container(key='studio_delivery'):
     else:
         render_draft_heading(saved_plan, label)
         if workspace == 'image':
-            from image_workspace import render_image_workspace
+            from image_workspace import _read_sample, render_image_workspace
+            from local_photo import save_photo_order
+
+            result = st.session_state.get('result', {})
+            # The saved order also records an album the creator has emptied.
+            if (saved_plan.get('attraction') == wuzhen_demo.WUZHEN
+                    and not result.get('manual_photo_order')
+                    and not result.get('photos') and result.get('image') is None):
+                try:
+                    samples = _read_sample()
+                except (ValueError, OSError):
+                    st.warning(label('The example photos could not be loaded.', '暂时无法载入示例图片。'))
+                else:
+                    save_photo_order(result, samples)
             render_image_workspace(field, label, lang, demo=demo_draft)
         else:
             render_review_workspace(field, label, t, lang, demo=demo_draft, simulate=complete_demo_publish)

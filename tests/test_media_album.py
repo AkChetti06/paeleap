@@ -13,6 +13,33 @@ from publishing import export_images
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_wuzhen_sample_album_opens_automatically_and_stays_empty_after_clearing():
+    app = AppTest.from_file(str(ROOT / 'app.py')).run()
+    app.button(key='enter_studio').click().run()
+    app.button(key='generate_caption').click().run()
+    assert not app.session_state['result'].get('photos')
+    app.button(key='caption_to_image').click().run()
+    result = app.session_state['result']
+    assert [photo['asset'] for photo in result['photos']] == [
+        'wuzhen-canal.jpg', 'wuzhen-dyehouse.jpg', 'wuzhen-blue-hour.jpg']
+    assert result['image_plan']['asset'] == 'wuzhen-canal.jpg'
+    assert all(button.key != 'delivery_example_photos' for button in app.button)
+
+    app.button(key='remove_photo').click().run()
+    app.button(key='workflow_back').click().run()
+    app.button(key='caption_to_image').click().run()
+    assert not app.session_state['result'].get('photos')
+    assert app.session_state['result'].get('image') is None
+
+    app.button(key='workflow_back').click().run()
+    app.selectbox(key='input_category').select('自然景观').run()
+    app.button(key='generate_caption').click().run()
+    app.button(key='caption_to_image').click().run()
+    assert app.session_state['result']['text_plan']['attraction'] == '杭州西湖'
+    assert not app.session_state['result'].get('photos')
+    assert not app.exception
+
+
 def test_generation_appends_pages_and_cover_reorder_delete_update_export(monkeypatch):
     responses = iter(['green', 'blue', None, 'yellow'])
 
