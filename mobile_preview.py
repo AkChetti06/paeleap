@@ -9,6 +9,26 @@ def _text(value):
     return escape(str(value or '')).replace('\r\n', '\n').replace('\r', '\n').replace('\n', '<br>')
 
 
+def _xiaohongshu_post(phone_name, headline, body, tags, media, credit, *, cn, photo_count):
+    """Show the complete note using the earlier preview's author-first format."""
+    byline = 'PAELEAP 旅行手记' if cn else 'PAELEAP Travel Notes'
+    header = '小红书 · 图文预览' if cn else 'Xiaohongshu · Post preview'
+    hint = '左右滑动查看图片' if cn else 'Swipe sideways to view the photos'
+    actions_label = '图文互动示意' if cn else 'Post interactions preview'
+    actions = ('点赞', '收藏', '评论') if cn else ('Like', 'Save', 'Comment')
+    swipe_hint = f'<p class="delivery-xhs-swipe">{hint}</p>' if photo_count > 1 else ''
+    action_row = ''.join(
+        f'<span class="delivery-xhs-action delivery-xhs-{icon}">{text}</span>'
+        for icon, text in zip(('like', 'save', 'comment'), actions))
+    return (
+        f'<article class="delivery-phone delivery-phone--xiaohongshu" aria-label="{phone_name}">'
+        f'<header class="delivery-xhs-header">{header}</header>'
+        f'<div class="delivery-xhs-byline"><span aria-hidden="true">P</span>{byline}</div>'
+        f'{media}{swipe_hint}<section class="delivery-xhs-copy">{headline}{body}{tags}{credit}</section>'
+        f'<footer class="delivery-xhs-actions" aria-label="{actions_label}">{action_row}</footer>'
+        '</article>')
+
+
 def mobile_markup(platform, title, caption, hashtags, images, *, cn=False, ai=False):
     def tr(en, zh):
         return zh if cn else en
@@ -41,6 +61,8 @@ def mobile_markup(platform, title, caption, hashtags, images, *, cn=False, ai=Fa
 
     credit = '<p class="delivery-phone-credit">' + tr(
         'Includes concept imagery', '含概念图') + '</p>' if images and ai else ''
+    if platform == 'xiaohongshu':
+        return _xiaohongshu_post(phone_name, headline, body, tags, media, credit, cn=cn, photo_count=len(images))
     if platform == 'weibo':
         layout = headline + body + media + tags
     else:

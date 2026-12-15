@@ -35,7 +35,8 @@ def create_offline_preview(brief, *, wuzhen_demo=False):
     previous = st.session_state.get('result', {})
     if previous.get('text_plan') and previous['text_plan'].get('attraction') != brief['attraction']:
         # Avoid carrying a different place's photo or custom subject into the next draft.
-        for key in ('image', 'image_source', 'image_plan', 'visual_brief', 'photos', 'manual_photo_order'):
+        for key in ('image', 'image_source', 'image_plan', 'visual_brief', 'photos',
+                    'manual_photo_order', 'removed_photo'):
             previous.pop(key, None)
         for key in ('photo_digest', 'form_image_subject', 'portrait_reference', 'portrait_bytes'):
             st.session_state.pop(key, None)

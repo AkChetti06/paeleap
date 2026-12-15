@@ -51,14 +51,32 @@ def save_photo_order(result, photos):
     result.update(
         image=cover['image'],
         image_source=cover.get('source', 'local_upload'),
-        image_plan={'attraction': result.get('text_plan', {}).get('attraction', ''),
+        image_plan={**cover.get('plan', {}),
+                    'attraction': result.get('text_plan', {}).get('attraction', ''),
                     'asset': cover.get('asset')},
     )
     st.session_state['photo_digest'] = cover['digest']
 
 
+def remove_album_page(result, photo_id):
+    photos = result.get('photos', [])
+    for index, photo in enumerate(photos):
+        if photo['digest'] == photo_id:
+            result['removed_photo'] = (index, photo)
+            save_photo_order(result, [*photos[:index], *photos[index + 1:]])
+            return True
+    return False
+
+
+def restore_album_page(result):
+    index, photo = result.pop('removed_photo')
+    photos = result.get('photos', [])
+    if all(item['digest'] != photo['digest'] for item in photos):
+        save_photo_order(result, [*photos[:index], photo, *photos[index:]])
+
+
 def remove_photo():
-    for key in ('image', 'image_source', 'image_plan', 'photos'):
+    for key in ('image', 'image_source', 'image_plan', 'photos', 'removed_photo'):
         st.session_state.get('result', {}).pop(key, None)
     st.session_state.pop('photo_digest', None)
     st.session_state['photo_epoch'] = st.session_state.get('photo_epoch', 0) + 1

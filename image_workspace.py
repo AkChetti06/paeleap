@@ -1,12 +1,14 @@
 """Media workspace: order photos and preview the crop used for export."""
 from hashlib import sha256
 from html import escape
+from uuid import uuid4
 
 import streamlit as st
 
 from delivery_components import album_control, preview_url
 from image_brief import DEFAULTS, VISUAL_STYLES, build_image_brief
-from local_photo import adapt_photo, decode_photo, remove_photo, save_photo_order
+from local_photo import (adapt_photo, decode_photo, post_photos, remove_album_page,
+                         remove_photo, restore_album_page, save_photo_order)
 from platform_profiles import DEFAULT_PLATFORM, PLATFORM_PROFILES, platform_label
 from xiaohongshu_templates import STYLE_IDS, template_for
 from wuzhen_demo import IMAGE_DIR, WUZHEN
@@ -62,6 +64,23 @@ def _read_sample():
     return photos
 
 
+def _prepare_album(result):
+    """Bring older single-image drafts into the same ordered album as new pages."""
+    photos = result.get('photos', [])
+    if photos and not result.get('manual_photo_order'):
+        assigned = post_photos(result)
+        assigned_ids = {photo['digest'] for photo in assigned}
+        ordered = assigned + [photo for photo in photos if photo['digest'] not in assigned_ids]
+        save_photo_order(result, list({photo['digest']: photo for photo in ordered}.values()))
+    elif not photos and result.get('image') is not None:
+        source = result.get('image_source') or 'local_upload'
+        name, name_zh = ('Generated image', '生成图片') if source == 'ai_generated' else ('Cover image', '封面图片')
+        plan = result.get('image_plan') or {}
+        save_photo_order(result, [dict(digest=st.session_state.get('photo_digest') or uuid4().hex,
+                                       name=name, name_zh=name_zh, image=result['image'],
+                                       source=source, plan=plan, asset=plan.get('asset'))])
+
+
 def _add_photos(result, uploads, label):
     photos = list(result.get('photos', []))
     digests = {photo['digest'] for photo in photos}
@@ -90,6 +109,50 @@ def _clear_portrait():
         st.session_state.pop('portrait_bytes', None)
 
 
+def _render_album(result, label, lang_index, *, example):
+    photos = result.get('photos', [])
+    if photos:
+        items = [
+            {'id': photo['digest'],
+             'name': photo.get('name_zh', photo['name']) if lang_index == 0 else photo['name'],
+             'page': label('Cover', '封面') if number == 1 else label(f'Page {number}', f'第 {number} 页'),
+             'thumbnail': preview_url(photo['image'], (240, 190))}
+            for number, photo in enumerate(photos, 1)
+        ]
+        event = album_control(
+            data={'photos': items, 'label': label('Photo order', '照片顺序'),
+                  'delete': label('Delete', '删除'), 'setCover': label('Set cover', '设为封面'),
+                  'keys': label('Use Alt + Up or Down to reorder', '可使用 Alt + 上下方向键排序')},
+            key='delivery_album', on_order_change=lambda: None, on_delete_change=lambda: None)
+        photo_id = event.get('delete')
+        if isinstance(photo_id, str) and remove_album_page(result, photo_id):
+            st.rerun()
+        ordered = event.get('order')
+        by_id = {photo['digest']: photo for photo in photos}
+        if (isinstance(ordered, list) and len(ordered) == len(by_id)
+                and all(isinstance(item, str) for item in ordered)
+                and set(ordered) == by_id.keys() and ordered != list(by_id)):
+            save_photo_order(result, [by_id[item] for item in ordered])
+            st.rerun()
+        if len(photos) > 1:
+            st.html('<p class="delivery-sort-help">' + label(
+                'Drag to reorder. The first page is the cover.', '拖动图片调整顺序，第一张为封面。') + '</p>')
+    else:
+        st.html('<p class="delivery-sort-help">' + label(
+            'Add or generate a photo to start the album.', '添加或生成图片，开始制作图集。') + '</p>')
+        if example and st.button(label('Use Wuzhen example images', '使用乌镇示例图片'),
+                                 key='delivery_example_photos', type='tertiary'):
+            try:
+                save_photo_order(result, _read_sample())
+            except (ValueError, OSError):
+                st.error(label('The example photos could not be loaded.', '暂时无法载入示例图片。'))
+            else:
+                st.rerun()
+    if 'removed_photo' in result:
+        st.button(label('Undo image deletion', '撤销删除图片'), key='undo_photo_delete',
+                  on_click=restore_album_page, args=(result,), type='tertiary')
+
+
 def _render_image_options(result, brief, field, label, index, ratio, *, demo):
     """Keep the existing optional image brief and provider flow behind disclosure."""
     from zao_image import ZaoImageError, enabled as zao_enabled, generate_image as zao_generate
@@ -105,7 +168,7 @@ def _render_image_options(result, brief, field, label, index, ratio, *, demo):
     if st.session_state.get('form_image_subject_choice') not in [*subjects, 'custom']:
         st.session_state['form_image_subject_choice'] = subjects[0]
 
-    with st.expander(label('More image options', '更多配图选项')):
+    with st.expander(label('More image options', '更多配图选项'), key='media_image_options'):
         style = field(st.radio, 'image_template', 'natural',
                       label=label('Image style', '图片风格'), options=list(VISUAL_STYLES),
                       format_func=lambda value: STYLE_LABELS[value][index], horizontal=True)
@@ -145,14 +208,14 @@ def _render_image_options(result, brief, field, label, index, ratio, *, demo):
                 st.image(st.session_state['portrait_bytes'], width=150)
 
         provider_available = not demo and zao_enabled()
-        can_generate = provider_available and not result.get('photos') and not _has_reference_image(result)
         if provider_available:
             st.caption(label(
-                'Generation sends the written brief to an external service and may incur a charge. Photos stay in this session.',
-                '生成图片会将文字方案发送到外部服务，可能产生费用。照片仅保留在当前会话。'))
+                'Each generation adds a page. Only the written brief goes to the image service, and charges may apply. Images stay in this session.',
+                '每次生成会新增一页。仅将文字方案发送到图片服务，可能产生费用。图片保留在当前会话。'))
         generate = st.button(label('Generate image', '生成图片'), key='generate_image', type='primary',
-                             disabled=not (can_generate and not use_portrait and subject.strip()))
-        has_reference = _has_reference_image(result)
+                             disabled=not (provider_available and not use_portrait and subject.strip()))
+        # The provider takes a text-only brief, even when the album includes uploads.
+        has_reference = not generate and _has_reference_image(result)
         reference = {'sha256': st.session_state.get('photo_digest', ''),
                      'size': list(result['image'].size), 'role': 'place_reference'} if has_reference else None
         try:
@@ -174,9 +237,11 @@ def _render_image_options(result, brief, field, label, index, ratio, *, demo):
             except ZaoImageError as exc:
                 st.error(label('Image generation failed. ', '图片生成失败。') + str(exc))
             else:
-                result.update(image=generated, image_source='ai_generated',
-                              image_plan={**image_plan, 'status': 'generated', 'provider': 'ZaoAPI'})
-                st.toast(label('Image generated. Review before publishing.', '图片已生成，请核对后发布。'))
+                photo = dict(digest=uuid4().hex, name='Generated image', name_zh='生成图片',
+                             image=generated, source='ai_generated',
+                             plan={**image_plan, 'status': 'generated', 'provider': 'ZaoAPI'})
+                save_photo_order(result, [*result.get('photos', []), photo])
+                st.toast(label('Generated image added to the album', '已将生成图片加入图文'))
                 st.rerun()
 
 
@@ -186,6 +251,7 @@ def render_image_workspace(field, label, lang, *, demo=False):
     if not brief:
         st.info(label('Generate a caption to start adding photos.', '请先生成文案，再添加配图。'))
         return
+    _prepare_album(result)
 
     if demo and not result.get('manual_photo_order') and result.get('image') is None:
         try:
@@ -229,48 +295,8 @@ def render_image_workspace(field, label, lang, *, demo=False):
                 if _add_photos(result, uploads, label):
                     st.toast(label('Photos added', '已添加照片'))
 
-        photos = result.get('photos', [])
-        if photos and not result.get('manual_photo_order'):
-            from local_photo import post_photos
-            assigned = post_photos(result)
-            assigned_ids = {photo['digest'] for photo in assigned}
-            photos = assigned + [photo for photo in photos if photo['digest'] not in assigned_ids]
-            save_photo_order(result, list({photo['digest']: photo for photo in photos}.values()))
-
-        display = photos
-        if not display and result.get('image') is not None:
-            display = [dict(digest='existing-cover', name=label('Cover image', '封面图片'), image=result['image'])]
-        if display:
-            items = [
-                {'id': photo['digest'], 'name': photo.get('name_zh', photo['name']) if index == 0 else photo['name'],
-                 'thumbnail': preview_url(photo['image'], (240, 190))}
-                for photo in display
-            ]
-            event = album_control(
-                data={'photos': items, 'label': label('Photo order', '照片顺序'),
-                      'cover': label('Cover', '封面'), 'setCover': label('Set cover', '设为封面'),
-                      'keys': label('Use Alt + Up or Down to reorder', '可使用 Alt + 上下方向键排序')},
-                key='delivery_album', on_order_change=lambda: None)
-            ordered = event.get('order')
-            by_id = {photo['digest']: photo for photo in photos}
-            if (isinstance(ordered, list) and len(ordered) == len(by_id)
-                    and all(isinstance(item, str) for item in ordered)
-                    and set(ordered) == by_id.keys() and ordered != list(by_id)):
-                save_photo_order(result, [by_id[item] for item in ordered])
-                st.rerun()
-            if len(display) > 1:
-                st.html('<p class="delivery-sort-help">' + label('Drag to reorder photos', '拖动照片调整顺序') + '</p>')
-        else:
-            st.html('<p class="delivery-sort-help">' + label(
-                'Add photos to choose a cover and set their order.', '添加照片后即可设置封面及顺序。') + '</p>')
-            if brief['attraction'] == WUZHEN and st.button(
-                    label('Use Wuzhen example images', '使用乌镇示例图片'), key='delivery_example_photos', type='tertiary'):
-                try:
-                    save_photo_order(result, _read_sample())
-                except (ValueError, OSError):
-                    st.error(label('The example photos could not be loaded.', '暂时无法载入示例图片。'))
-                else:
-                    st.rerun()
+        with st.container(key='media_album_area', gap=None):
+            _render_album(result, label, index, example=brief['attraction'] == WUZHEN)
         _render_image_options(result, brief, field, label, index, ratio, demo=demo)
 
     with preview:

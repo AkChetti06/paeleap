@@ -33,12 +33,13 @@ export default function ({parentElement, data, setTriggerValue}) {
 
   photos.forEach((photo, index) => {
     const entry = document.createElement('li');
+    entry.className = 'delivery-photo-entry';
     const row = document.createElement('button');
     row.type = 'button';
     row.className = 'delivery-photo';
     row.setAttribute('aria-pressed', String(index === 0));
-    row.setAttribute('aria-label', index === 0 ? photo.name + ' · ' + data.cover :
-      data.setCover + ': ' + photo.name);
+    const pageName = photo.page + ' · ' + photo.name;
+    row.setAttribute('aria-label', index === 0 ? pageName : data.setCover + ': ' + pageName);
     row.title = index === 0 ? data.keys : data.setCover + ' · ' + data.keys;
     row.innerHTML = '<span class="delivery-grip" aria-hidden="true"></span>' +
       '<img alt="" draggable="false"><span class="delivery-photo-no"></span>' +
@@ -46,9 +47,9 @@ export default function ({parentElement, data, setTriggerValue}) {
     row.querySelector('img').src = photo.thumbnail;
     row.querySelector('.delivery-photo-no').textContent = String(index + 1).padStart(2, '0');
     row.querySelector('.delivery-photo-name').textContent = photo.name;
-    const cover = row.querySelector('.delivery-cover-tag');
-    cover.hidden = index !== 0;
-    cover.textContent = data.cover;
+    const page = row.querySelector('.delivery-cover-tag');
+    page.classList.toggle('delivery-page-label', index !== 0);
+    page.textContent = photo.page;
     let skipClick = false;
     row.addEventListener('pointerdown', () => { skipClick = false; });
     row.addEventListener('click', () => {
@@ -97,7 +98,16 @@ export default function ({parentElement, data, setTriggerValue}) {
     grip.addEventListener('pointermove', previewDrag);
     grip.addEventListener('pointerup', finishDrag);
     grip.addEventListener('pointercancel', finishDrag);
-    entry.append(row);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'delivery-photo-remove';
+    remove.title = data.delete + ' ' + photo.page;
+    remove.setAttribute('aria-label', data.delete + ' ' + pageName);
+    remove.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" ' +
+      'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-.7 12a1 1 0 0 1-1 1H7.7a1 1 0 0 1-1-1L6 7m4 4v5m4-5v5"/></svg>';
+    remove.addEventListener('click', () => setTriggerValue('delete', photo.id));
+    entry.append(row, remove);
     list.append(entry);
   });
 }
