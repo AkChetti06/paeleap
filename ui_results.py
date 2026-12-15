@@ -1,4 +1,4 @@
-"""Workspace results and text editors that share durable draft keys."""
+"""Media results and editable drafts for review and export."""
 from html import escape
 from io import BytesIO
 from zipfile import ZipFile
@@ -12,33 +12,6 @@ from image_workspace import selected_caption, STYLE_LABELS
 def render_results(workspace, field, label, t, lang, *, export_platform=None, export_photos=None):
     result = st.session_state.get('result', {})
     variants = result.get('variants', [])
-    if workspace == 'text':
-        with st.container(key='caption_editor'):
-            attraction = result.get('text_plan', {}).get('attraction') or st.session_state.get('place') or st.session_state.get('example') or ''
-            st.html('<div class="caption-byline"><span aria-hidden="true">p.</span><div>' +
-                    label('PAELEAP Travel Notes', 'PAELEAP 旅行手记') + '<small>' + escape(str(attraction)) + '</small></div></div>')
-            title_label = label('Title', '标题')
-            body_label = label('Caption', '正文')
-            tags_label = label('Hashtags', '话题标签')
-            if variants:
-                index = min(st.session_state.get('form_caption_variant', 0), len(variants) - 1)
-                draft = variants[index]
-                field(st.text_input, f'draft_{index}_title', draft['title'],
-                      label=title_label)
-                field(st.text_area, f'draft_{index}_caption', draft['caption'],
-                      label=body_label, height=262)
-                field(st.text_input, f'draft_{index}_hashtags', ' '.join(draft['hashtags']),
-                      label=tags_label)
-            else:
-                st.text_input(title_label, key='empty_caption_title', disabled=True,
-                              placeholder=label('Your title appears here after generation', '生成后在此显示标题'))
-                st.text_area(body_label, key='empty_caption_body', disabled=True, height=262,
-                             placeholder=label('Fill in the form, then select Generate Caption.',
-                                               '填写左侧资料后，点击「生成文案」。'))
-                st.text_input(tags_label, key='empty_caption_tags', disabled=True,
-                              placeholder=label('Hashtags appear here', '生成后在此显示话题标签'))
-        return
-
     image = result.get('image')
     photos = post_photos(result)
     text_plan = result.get('text_plan', result.get('plan', {}))

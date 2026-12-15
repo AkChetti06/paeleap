@@ -118,65 +118,6 @@ def _current_draft(result):
     return index, title, caption, hashtags
 
 
-def _caption_html(caption):
-    paragraphs = []
-    for paragraph in caption.split('\n\n'):
-        if not paragraph.strip():
-            continue
-        first, separator, rest = paragraph.partition('\n')
-        if separator and first.startswith(('🛶 ', '🧵 ', '💌 ', '📍 ')):
-            first = f'<strong>{escape(first)}</strong>'
-            content = first + '<br>' + escape(rest).replace('\n', '<br>')
-        else:
-            content = escape(paragraph).replace('\n', '<br>')
-        paragraphs.append(f'<p>{content}</p>')
-    return ''.join(paragraphs)
-
-
-def render_caption_result(result, field, label, lang):
-    brief = result['text_plan']
-    saved_platform = brief['platform']
-    platform = st.segmented_control(
-        label('Preview platform', '预览平台'), list(PLATFORM_PROFILES),
-        default=saved_platform, required=True,
-        format_func=lambda value: platform_label(value, lang),
-        key='wuzhen_caption_platform', label_visibility='collapsed', width='stretch',
-    )
-    index, title, caption, hashtags = _current_draft(result)
-    if platform != saved_platform:
-        from template_engine import generate_drafts
-        preview_brief = {**brief, 'platform': platform}
-        preview = prepare_caption(preview_brief, generate_drafts(preview_brief, mode='offline'))
-        title = preview['versions'][0]['title']
-        caption = preview['versions'][0]['caption']
-        hashtags = ' '.join(preview['hashtags'])
-
-    with st.container(key='wuzhen_caption_preview', height='stretch'):
-        masthead = escape(brief['attraction'] + label(' · Travel notes', ' · 文旅笔记'))
-        st.markdown(
-            f'<article class="wuzhen-caption wuzhen-caption--{platform}">'
-            f'<header><span aria-hidden="true">P</span>{masthead}</header>'
-            f'<h4>{escape(title)}</h4>{_caption_html(caption)}'
-            f'<div class="wuzhen-caption__tags">{escape(hashtags)}</div></article>',
-            unsafe_allow_html=True,
-        )
-    if platform != saved_platform:
-        st.caption(label('Selected publishing platform: ', '配图将使用已选平台 ') +
-                   platform_label(saved_platform, lang))
-
-    with st.container(key='wuzhen_caption_actions'):
-        edit_label = label('Edit caption', '编辑文案')
-        if platform == saved_platform:
-            with st.popover(edit_label):
-                field(st.text_input, f'draft_{index}_title', title, label=label('Title', '标题'))
-                field(st.text_area, f'draft_{index}_caption', caption, label=label('Caption', '正文'),
-                      height=220)
-                field(st.text_input, f'draft_{index}_hashtags', hashtags,
-                      label=label('Hashtags', '话题标签'))
-        else:
-            st.button(edit_label, disabled=True)
-
-
 def _fitted_visual(result):
     image = result.get('image')
     if image is None:

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import streamlit as st
 from dotenv import load_dotenv
-from ui_workspaces import render_navigation
-from ui_results import render_results
+from studio_layout import (render_caption_editor, render_delivery_footer, render_demo_caption,
+                           render_draft_heading, render_navigation)
 from input_fields import CUSTOM, render_input_fields
 from platform_profiles import DEFAULT_PLATFORM, platform_label
 from offline_studio import preserve_inputs, has_draft_edits, create_offline_preview
@@ -245,7 +245,7 @@ if saved_plan and saved_plan.get('platform', DEFAULT_PLATFORM) != selected_platf
     st.warning(label(
         'Platform changed. Your saved draft is still for ' + platform_label(saved_plan.get('platform', DEFAULT_PLATFORM), lang) + '. Return to Caption and generate again to update it; your edits are kept.',
         '发布平台已改变，当前草稿仍属于' + platform_label(saved_plan.get('platform', DEFAULT_PLATFORM), lang) + '。请回文案页重新生成；手动修改会保留。'))
-from delivery_workspace import render_delivery_footer, render_draft_heading, render_review_workspace
+from delivery_workspace import render_review_workspace
 
 st.html(Path(__file__).with_name('delivery.css'))
 with st.container(key='studio_delivery'):
@@ -286,9 +286,9 @@ with st.container(key='studio_delivery'):
                 st.html('<h2 class="delivery-panel-title">' + label('Caption results', '文案结果') + '</h2>')
                 result = st.session_state.get('result', {})
                 if demo_draft and result.get('variants'):
-                    wuzhen_demo.render_caption_result(result, field, label, lang)
+                    render_demo_caption(result, field, label, lang)
                 else:
-                    render_results(workspace, field, label, t, lang)
+                    render_caption_editor(result, field, label)
         with caption_heading:
             example = st.session_state.get('example')
             destination = st.session_state.get('place', '').strip() if example == CUSTOM else example

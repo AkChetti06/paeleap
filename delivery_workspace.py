@@ -1,5 +1,4 @@
-"""Shared creator workspace framing and Review & export layout."""
-from html import escape
+"""Review & export workspace layout."""
 
 import streamlit as st
 
@@ -7,37 +6,6 @@ from mobile_preview import mobile_markup
 from platform_profiles import DEFAULT_PLATFORM, PLATFORM_PROFILES, platform_label
 from publishing import WEB_URLS, CREATOR_URLS, export_images, has_concept_images, post_parts, render_publishing
 from ui_results import render_results
-
-
-def render_draft_heading(plan, label, *, destination=None):
-    title = escape(plan.get('attraction') or destination or label('Current post', '当前图文'))
-    saved = ''
-    if plan:
-        detail = label('Saved in the current session', '已保存到当前会话')
-        saved = (
-            f'<span class="delivery-saved" title="{detail}">'
-            '<span class="delivery-saved-mark" aria-hidden="true">✓</span>'
-            f'{label("Saved", "已保存")}</span>')
-    st.html(f'<div class="delivery-draft-heading"><h1>{title}</h1>{saved}</div>')
-
-
-def render_delivery_footer(workspace, label, go_to, *, has_copy):
-    if workspace == 'text' and not has_copy:
-        return
-    with st.container(key='delivery_footer', horizontal=True, vertical_alignment='center'):
-        if workspace == 'text':
-            st.button(label('Next: Media', '下一步：配图'), key='caption_to_image',
-                      on_click=go_to, args=('image',), icon=':material/arrow_forward:',
-                      icon_position='right', type='primary')
-        elif workspace == 'image':
-            st.button(label('Back: Caption', '上一步：文案'), key='workflow_back',
-                      on_click=go_to, args=('text',), type='tertiary')
-            st.button(label('Next: Review & export', '下一步：核对与导出'), key='workflow_next',
-                      on_click=go_to, args=('preview',), icon=':material/arrow_forward:',
-                      icon_position='right', type='primary', disabled=not has_copy)
-        else:
-            st.button(label('Back: Media', '上一步：配图'), key='workflow_back',
-                      on_click=go_to, args=('image',), type='tertiary')
 
 
 def render_review_workspace(field, label, translations, lang, *, demo=False, simulate=None):
