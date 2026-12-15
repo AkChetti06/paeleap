@@ -22,6 +22,20 @@ def test_publish_uses_selected_edited_draft_and_ordered_files():
     assert export_images({}) == []
 
 
+def test_export_keeps_manual_photo_order_and_handles_text_only_posts():
+    plan = {'platform': 'xiaohongshu', 'highlights': [{'id': 'first'}, {'id': 'second'}]}
+    result = {'text_plan': plan, 'manual_photo_order': True, 'photos': [
+        {'digest': 'second', 'fact_id': 'second', 'image': Image.new('RGB', (3, 4), 'blue')},
+        {'digest': 'first', 'fact_id': 'first', 'image': Image.new('RGB', (3, 4), 'red')},
+    ]}
+    photos = export_images(result, platform='weibo')
+    assert [photo.getpixel((0, 0)) for photo in photos] == [(0, 0, 255), (255, 0, 0)]
+    assert all(photo.size == (1080, 1080) for photo in photos)
+    with ZipFile(BytesIO(make_post_package('Text-only', [], 'weibo'))) as archive:
+        assert archive.namelist() == ['caption.txt', 'README.txt']
+        assert '按顺序上传图片' not in archive.read('README.txt').decode()
+
+
 def test_custom_audience_used_without_changing_facts():
     data = load_attraction('杭州西湖')
     b = build_detailed_brief(name=data['name'], category='自然景观', style='简洁', purpose='种草推荐',

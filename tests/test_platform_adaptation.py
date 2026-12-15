@@ -51,24 +51,26 @@ def test_platform_defaults_follow_saved_draft_and_survive_navigation():
 
 
 def test_photo_preview_and_downloads_use_the_same_fitting(monkeypatch):
+    import image_workspace
     import streamlit as st
     downloads = {}
     previews = []
     original_download = st.download_button
-    original_image = st.image
+    original_preview = image_workspace.preview_url
 
     def capture(label, data, *args, **kwargs):
-        if args:
-            downloads[args[0]] = data
+        file_name = args[0] if args else kwargs.get('file_name')
+        if file_name:
+            downloads[file_name] = data
         return original_download(label, data, *args, **kwargs)
 
-    def capture_image(image, *args, **kwargs):
-        if isinstance(image, Image.Image):
+    def capture_image(image, bounds):
+        if bounds == (1100, 1100):
             previews.append(image.copy())
-        return original_image(image, *args, **kwargs)
+        return original_preview(image, bounds)
 
     monkeypatch.setattr(st, 'download_button', capture)
-    monkeypatch.setattr(st, 'image', capture_image)
+    monkeypatch.setattr(image_workspace, 'preview_url', capture_image)
     a = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py')).run()
     a.button(key='enter_studio').click().run()
     a.radio(key='platform').set_value('weibo').run()
@@ -86,4 +88,7 @@ def test_photo_preview_and_downloads_use_the_same_fitting(monkeypatch):
         first = Image.open(BytesIO(bundle.read('01.png')))
         second = Image.open(BytesIO(bundle.read('02.png')))
         assert first.size == second.size == single.size == (1080, 1080)
-        assert first.tobytes() == single.tobytes()
+        assert first.tobytes() == single.tobytes() == previews[-1].tobytes()
+    with ZipFile(BytesIO(downloads['paeleap_weibo_post.zip']())) as post:
+        cover = Image.open(BytesIO(post.read('images/01.png')))
+        assert cover.tobytes() == previews[-1].tobytes()

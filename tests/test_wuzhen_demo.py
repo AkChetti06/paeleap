@@ -1,13 +1,16 @@
-import re
+from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
 
 from streamlit.testing.v1 import AppTest
+
+from publishing import export_images, make_post_package, post_content
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_wuzhen_recording_flow_keeps_one_image_and_uses_platform_layout():
+def test_wuzhen_demo_exports_the_selected_platform_with_the_three_photo_album():
     app = AppTest.from_file(str(ROOT / 'app.py'))
     app.query_params['demo'] = 'wuzhen'
     app.run()
@@ -39,26 +42,24 @@ def test_wuzhen_recording_flow_keeps_one_image_and_uses_platform_layout():
         assert '老邮局' not in caption
 
     app.radio(key='workspace').set_value('image').run()
-    # The demo now exposes explicit cover choices, not random generation.
-    first_button = next(b for b in app.button if (b.key or '').startswith('choose_') and not b.disabled)
-    first_button.click().run()
-    first = app.session_state['result']['image_plan']['asset']
-    second_button = next(b for b in app.button if (b.key or '').startswith('choose_') and not b.disabled)
-    second_button.click().run()
-    selected = app.session_state['result']['image_plan']['asset']
-    assert selected != first
+    assert [photo['asset'] for photo in app.session_state['result']['photos']] == [
+        'wuzhen-canal.jpg', 'wuzhen-dyehouse.jpg', 'wuzhen-blue-hour.jpg']
+    assert app.session_state['result']['image_plan']['asset'] == 'wuzhen-canal.jpg'
+    app.button(key='workflow_next').click().run()
+    state = app.session_state
+    caption = post_content(state['result'], state)
 
-    for platform in ('xiaohongshu', 'douyin', 'weibo'):
-        if platform != 'xiaohongshu':
-            app.radio(key='workspace').set_value('text').run()
-            app.radio(key='platform').set_value(platform).run()
-            app.button(key='generate_caption').click().run()
-        caption = app.session_state['form_draft_0_caption']
-        app.radio(key='workspace').set_value('preview').run()
+    for platform, expected_size in [
+        ('xiaohongshu', (1080, 1440)), ('douyin', (1080, 1440)), ('weibo', (1080, 1080))
+    ]:
+        app.radio(key='delivery_platform').set_value(platform).run()
         assert not app.exception
-        post = next(item.value for item in app.markdown if item.value.startswith('<article class="prepared-post '))
-        assert f'prepared-post--{platform}' in post
-        assert caption.splitlines()[0] in post
-        mime = 'png' if platform == 'xiaohongshu' else 'jpeg'
-        assert re.search(r'<img[^>]+src="data:image/' + mime + r';base64,', post)
-        assert app.session_state['result']['image_plan']['asset'] == selected
+        assert state['result']['text_plan']['platform'] == 'xiaohongshu'
+        assert post_content(state['result'], state) == caption
+        images = export_images(state['result'], platform=platform)
+        assert [image.size for image in images] == [expected_size] * 3
+        with ZipFile(BytesIO(make_post_package(caption, images, platform, concept=True))) as archive:
+            assert archive.namelist() == [
+                'caption.txt', 'images/01.png', 'images/02.png', 'images/03.png', 'README.txt']
+            assert archive.read('caption.txt').decode() == caption
+            assert 'concept imagery' in archive.read('README.txt').decode()

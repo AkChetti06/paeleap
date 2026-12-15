@@ -8,8 +8,6 @@ import streamlit as st
 from dotenv import load_dotenv
 from ui_workspaces import render_navigation
 from ui_results import render_results
-from publishing import render_publishing
-from local_photo import decode_photo, clear_photo_if_removed, remove_photo
 from input_fields import render_input_fields
 from platform_profiles import DEFAULT_PLATFORM, platform_label
 from offline_studio import preserve_inputs, has_draft_edits, create_offline_preview
@@ -174,6 +172,11 @@ if not st.session_state.get('show_studio', False):
     from landing import render_landing
     render_landing(change_language)
     st.stop()
+if 'next_workspace' in st.session_state:
+    st.session_state['workspace'] = st.session_state.pop('next_workspace')
+st.session_state['workspace'] = st.session_state.get('workspace', 'text')
+show_demo_receipt = demo_mode and st.session_state.get('wuzhen_published_platform')
+delivery = st.session_state['workspace'] in ('image', 'preview') and not show_demo_receipt
 from landing import asset_data
 platform_icon_css = ''.join(
     '--platform-' + name + ':url("' + asset_data('assets/platform-icons/' + filename) + '");'
@@ -181,7 +184,7 @@ platform_icon_css = ''.join(
                            ('douyin', 'douyin-note.svg'), ('weibo', 'weibo.svg'))
 )
 st.html('<style>' + (Path(__file__).parent / 'creator.css').read_text(encoding='utf-8') +
-        (Path(__file__).parent / 'flow.css').read_text(encoding='utf-8') +
+        ('' if delivery else (Path(__file__).parent / 'flow.css').read_text(encoding='utf-8')) +
         (Path(__file__).parent / 'reference_layout.css').read_text(encoding='utf-8') +
         '</style>')
 with st.container(key='creator_header'):
@@ -189,6 +192,8 @@ with st.container(key='creator_header'):
     with bar_left:
         header_cn = st.session_state.get('language', '中文') == '中文'
         product_name = '文旅社媒内容创作工具' if header_cn else 'Tourism content studio'
+        if delivery:
+            product_name = '文旅创作台' if header_cn else 'Creator Studio'
         with st.container(key='creator_brand', horizontal=True, vertical_alignment='center', gap='small'):
             st.button('返回首页' if header_cn else 'Return home', key='home_logo', on_click=return_home,
                       help='返回首页' if header_cn else 'Return home')
@@ -231,10 +236,7 @@ if demo_mode and published_platform:
     st.stop()
 
 
-if 'next_workspace' in st.session_state:
-    st.session_state['workspace'] = st.session_state.pop('next_workspace')
-st.session_state['workspace'] = st.session_state.get('workspace', 'text')
-workspace = render_navigation(cn)
+workspace = render_navigation(cn, delivery=delivery)
 if 'result' in st.session_state:
     retain_legacy_plans(st.session_state['result'])
 selected_platform = st.session_state.get('platform', DEFAULT_PLATFORM)
@@ -288,86 +290,17 @@ if workspace == 'text':
                         st.button(label('Next: Image', '下一步：配图'), key='caption_to_image',
                                   on_click=go_to, args=('image',), width='stretch')
 
-if workspace == 'image':
-    with st.container(key='ref_image_layout'):
-        if demo_draft:
-            image_ready = wuzhen_demo.render_image_workspace(st.session_state['result'], label, lang)
-        else:
+if delivery:
+    from delivery_workspace import render_delivery_footer, render_draft_heading, render_review_workspace
+
+    st.html(Path(__file__).with_name('delivery.css'))
+    with st.container(key='studio_delivery'):
+        render_draft_heading(saved_plan, label)
+        if workspace == 'image':
             from image_workspace import render_image_workspace
-            render_image_workspace(field, label, lang, go_to=go_to)
-            image_ready = st.session_state.get('result', {}).get('image') is not None
-
-if workspace == 'preview':
-    preview_result = st.session_state.get('result', {})
-    preview_variants = preview_result.get('variants', [])
-    with st.container(key='ref_preview_header'):
-        intro, variant_col = st.columns([1.85, 1], gap='large', vertical_alignment='bottom')
-        with intro:
-            st.markdown('### ' + label('Final preview', '整体预览'))
-            st.caption(label('Review your post before sharing.', '发布前请核对图文内容。'))
-            if preview_variants:
-                st.caption(label('Draft platform: ', '草稿平台：') + platform_label(saved_plan.get('platform', DEFAULT_PLATFORM), lang) + label(' · Draft language: Chinese', ' · 草稿语言：中文'))
-        with variant_col:
-            if preview_variants and not demo_draft:
-                field(st.selectbox, 'caption_variant', 0, label=label('Preferred variation', '首选文案版本'),
-                      options=list(range(len(preview_variants))),
-                      format_func=lambda i: label(f'Caption {i + 1}', f'文案 {i + 1}'))
-    with st.container(key='ref_preview_layout'):
-        preview_col, publish_col = st.columns([1.85, 1], gap='large')
-        with preview_col:
-            from mobile_preview import render_mobile_preview
-            mobile_preview_slot = st.container()
-            with st.expander(label('Edit post and download individual files', '编辑图文及单独下载文件'), expanded=False):
-                if demo_draft:
-                    wuzhen_demo.render_post(preview_result, label, lang)
-                else:
-                    render_results(workspace, field, label, t, lang)
-            with mobile_preview_slot:
-                render_mobile_preview(st.session_state.get('result', {}), label, lang, demo=demo_draft)
-            preview_result = st.session_state.get('result', {})
-            custom = preview_result.get('text_plan', {}).get('custom_answers', {})
-            if custom:
-                with st.expander(label('Custom editing preferences', '自定义编辑偏好')):
-                    for key, en, zh in [('audience', 'Audience', '目标人群'), ('tone', 'Tone', '文本风格'),
-                                        ('purpose', 'Purpose', '推文目的'), ('category', 'Category detail', '景区类型说明')]:
-                        if custom.get(key):
-                            st.text(label(en, zh) + ': ' + custom[key])
-                    st.caption(label('Offline templates use the selected base tone and purpose. Refine the text before publishing.',
-                                     '离线模板按基础风格和目的生成，请在发布前进一步编辑。'))
-            if demo_draft and preview_result.get('variants'):
-                index, title, caption, hashtags = wuzhen_demo._current_draft(preview_result)
-                with st.expander(label('Edit final demo caption', '编辑最终演示文案')):
-                    field(st.text_input, f'draft_{index}_title', title, label=label('Title', '标题'))
-                    field(st.text_area, f'draft_{index}_caption', caption, label=label('Caption', '正文'))
-                    field(st.text_area, f'draft_{index}_hashtags', hashtags, label=label('Hashtags', '话题标签'))
-        with publish_col:
-            with st.container(key='publish_panel'):
-                if preview_variants:
-                    render_publishing(st.session_state.get('result', {}), label, lang, demo=demo_draft)
-                    if demo_draft:
-                        with st.expander(label('Demo only', '仅供演示')):
-                            st.caption(label('This is a simulation, not a real publication.', '此操作仅模拟发布，不会实际发布。'))
-                            st.button(label('Simulate publishing', '模拟发布'), key='wuzhen_publish',
-                                      disabled=preview_result.get('image') is None,
-                                      on_click=complete_demo_publish, args=(saved_plan['platform'],), width='stretch')
-                else:
-                    st.caption(label('Generate a caption to unlock publishing.', '生成文案后即可使用发布选项。'))
-
-result = st.session_state.get('result', {})
-has_copy = bool(result.get('variants'))
-if workspace == 'preview' or (workspace == 'image' and (demo_draft or not saved_plan)):
-    with st.container(key='workflow_actions'):
-        back_col, next_col = st.columns(2)
-        with back_col:
-            st.button(label('Back', '上一步'), key='workflow_back', on_click=go_to, args=('text' if workspace == 'image' else 'image',), width='stretch')
-        with next_col:
-            if workspace == 'image':
-                next_label = (
-                    label('Next: Preview', '下一步：预览') if demo_draft or image_ready
-                    else label('Continue without image', '暂不配图，下一步：预览')
-                )
-                st.button(next_label, key='workflow_next',
-                          disabled=not has_copy or (demo_draft and not image_ready),
-                          on_click=go_to, args=('preview',), type='primary', width='stretch')
+            render_image_workspace(field, label, lang, demo=demo_draft)
+        else:
+            render_review_workspace(field, label, t, lang, demo=demo_draft, simulate=complete_demo_publish)
+        render_delivery_footer(workspace, label, go_to, has_copy=bool(st.session_state.get('result', {}).get('variants')))
 
 # PAELEAP_REFERENCE_LAYOUT_V1

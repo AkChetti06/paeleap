@@ -35,14 +35,14 @@ def create_offline_preview(brief, *, wuzhen_demo=False):
     previous = st.session_state.get('result', {})
     if previous.get('text_plan') and previous['text_plan'].get('attraction') != brief['attraction']:
         # Avoid carrying a different place's photo or custom subject into the next draft.
-        for key in ('image', 'image_source', 'image_plan', 'visual_brief', 'photos'):
+        for key in ('image', 'image_source', 'image_plan', 'visual_brief', 'photos', 'manual_photo_order'):
             previous.pop(key, None)
         for key in ('photo_digest', 'form_image_subject', 'portrait_reference', 'portrait_bytes'):
             st.session_state.pop(key, None)
         st.session_state['photo_epoch'] = st.session_state.get('photo_epoch', 0) + 1
-    if 'photos' in previous:
-        from xiaohongshu_templates import ordered_photos
-        arranged=ordered_photos(brief,previous['photos'])
+    if 'photos' in previous and not previous.get('manual_photo_order'):
+        from local_photo import post_photos
+        arranged = post_photos(previous, brief=brief)
         if arranged:
             previous.update(image=arranged[0]['image'],image_source='local_upload',image_plan={'attraction':brief['attraction']})
         else:

@@ -29,11 +29,32 @@ def decode_photo(data):
         raise ValueError('Invalid photo') from exc
 
 
-def clear_photo_if_removed(widget_key):
-    if not st.session_state.get(widget_key):
-        for key in ('image', 'image_source', 'image_plan', 'photos'):
-            st.session_state.get('result', {}).pop(key, None)
+def post_photos(result, *, brief=None):
+    """Use the creator's order, or fall back to the previous highlight-based order."""
+    photos = result.get('photos', [])
+    if result.get('manual_photo_order'):
+        return photos
+    from xiaohongshu_templates import ordered_photos
+
+    return ordered_photos(result.get('text_plan', {}) if brief is None else brief, photos)
+
+
+def save_photo_order(result, photos):
+    """The first photo is the cover, including for the existing Caption preview."""
+    result.update(photos=photos, manual_photo_order=True)
+    if not photos:
+        for key in ('image', 'image_source', 'image_plan'):
+            result.pop(key, None)
         st.session_state.pop('photo_digest', None)
+        return
+    cover = photos[0]
+    result.update(
+        image=cover['image'],
+        image_source=cover.get('source', 'local_upload'),
+        image_plan={'attraction': result.get('text_plan', {}).get('attraction', ''),
+                    'asset': cover.get('asset')},
+    )
+    st.session_state['photo_digest'] = cover['digest']
 
 
 def remove_photo():

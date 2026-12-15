@@ -2,15 +2,14 @@
 from html import escape
 from io import BytesIO
 from zipfile import ZipFile
-from xiaohongshu_templates import ordered_photos
 import streamlit as st
 from platform_profiles import DEFAULT_PLATFORM, PLATFORM_PROFILES, platform_label
-from local_photo import adapt_photo
+from local_photo import adapt_photo, post_photos
 from image_brief import context_fingerprint
 from image_workspace import selected_caption, STYLE_LABELS
 
 
-def render_results(workspace, field, label, t, lang):
+def render_results(workspace, field, label, t, lang, *, export_platform=None, export_photos=None):
     result = st.session_state.get('result', {})
     variants = result.get('variants', [])
     if workspace == 'text':
@@ -47,9 +46,10 @@ def render_results(workspace, field, label, t, lang):
         return
 
     image = result.get('image')
-    photos = ordered_photos(result.get('text_plan',{}),result.get('photos',[]))
+    photos = post_photos(result)
     text_plan = result.get('text_plan', result.get('plan', {}))
     saved_platform = text_plan.get('platform', DEFAULT_PLATFORM)
+    active_platform = export_platform or saved_platform
     settings = result.get('image_settings', {})
     if settings.get('platform') != saved_platform:
         settings = {'ratio': PLATFORM_PROFILES[saved_platform]['recommendations']['default_ratio'], 'fit': 'pad'}
@@ -60,20 +60,23 @@ def render_results(workspace, field, label, t, lang):
         index = min(st.session_state.get('form_caption_variant', 0), len(variants) - 1)
     with st.container(key='preview_stage' if workspace == 'preview' else 'workspace_results'):
         if workspace == 'preview' and (variants or image is not None):
-            st.markdown('<div class="preview-label">' + escape(platform_label(saved_platform, lang)) + label(' · POST PREVIEW', ' · 图文预览') + '</div>', unsafe_allow_html=True)
+            st.markdown('<div class="preview-label">' + escape(platform_label(active_platform, lang)) + label(' · POST PREVIEW', ' · 图文预览') + '</div>', unsafe_allow_html=True)
             attraction = text_plan.get('attraction') or image_plan.get('attraction', '')
             st.markdown('<div class="post-masthead"><span class="avatar">p.</span><div>' +
                         label('PAELEAP Travel Notes', 'PAELEAP 旅行手记') + '<small>' +
                         escape(attraction) + '</small></div></div>', unsafe_allow_html=True)
         if workspace in ('image', 'preview'):
+            photo_index = 0
             if photos:
                 options=list(range(len(photos)))
                 if st.session_state.get('preview_photo',0) not in options: st.session_state['preview_photo']=0
                 photo_index=st.selectbox(label('Photo order','配图顺序'),options,
                     format_func=lambda i: str(i+1)+' / '+str(len(photos))+' · '+photos[i]['name'],key='preview_photo')
                 image=photos[photo_index]['image']
+            if export_photos is not None:
+                image = export_photos[photo_index] if export_photos else None
             if image is not None:
-                if result.get('image_source') == 'local_upload':
+                if export_photos is None and result.get('image_source') == 'local_upload':
                     image = adapt_photo(image, settings['ratio'], settings['fit'])
                 st.image(image, caption=label('Uploaded photo', '本地上传配图') if result.get('image_source') == 'local_upload' else t['image'], width='stretch')
             else:
@@ -93,7 +96,7 @@ def render_results(workspace, field, label, t, lang):
                 hashtags = field(st.text_area, f'draft_{index}_hashtags', ' '.join(source['hashtags']),
                                  label=label('Hashtags', '话题标签'), height=85)
                 st.download_button(t['download_copy'], title + '\n\n' + caption + '\n\n' + hashtags,
-                                   f'{saved_platform}_caption_{index + 1}.txt', key=f'download_{index}', width='stretch')
+                                   f'{active_platform}_caption_{index + 1}.txt', key=f'download_{index}', width='stretch')
             else:
                 st.caption(label('Enter the destination details, then generate a caption.', '填写景点资料后生成文案。'))
         if workspace in ('image', 'preview') and image is not None:
@@ -103,8 +106,11 @@ def render_results(workspace, field, label, t, lang):
             if len(photos)>1:
                 bundle=BytesIO()
                 with ZipFile(bundle,'w') as archive:
-                    for number,p in enumerate(photos,1):
-                        data=BytesIO();adapt_photo(p['image'], settings['ratio'], settings['fit']).save(data,format='PNG')
+                    fitted = export_photos if export_photos is not None else [
+                        adapt_photo(photo['image'], settings['ratio'], settings['fit']) for photo in photos]
+                    for number, fitted_photo in enumerate(fitted, 1):
+                        data = BytesIO()
+                        fitted_photo.save(data, format='PNG')
                         archive.writestr(f'{number:02d}.png',data.getvalue())
                 st.download_button(label('Download ordered photos','按顺序下载全部配图'),bundle.getvalue(),'paeleap_photos.zip','application/zip',width='stretch')
 

@@ -1,116 +1,128 @@
-"""Manual publishing: exports only, never authenticates to a social platform."""
+"""Post preparation and manual export, with no platform authentication."""
 from hashlib import sha256
+from html import escape
 from io import BytesIO
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from local_photo import adapt_photo
+from PIL import Image
+import streamlit as st
+
+from delivery_components import copy_control
+from local_photo import adapt_photo, post_photos
 from platform_profiles import DEFAULT_PLATFORM, PLATFORM_PROFILES, platform_label
-from xiaohongshu_templates import ordered_photos
 
 CREATOR_URLS = {
     'xiaohongshu': 'https://creator.xiaohongshu.com/',
     'douyin': 'https://creator.douyin.com/',
     'weibo': 'https://weibo.com/',
 }
+WEB_URLS = {
+    'xiaohongshu': 'https://www.xiaohongshu.com/explore',
+    'douyin': 'https://www.douyin.com/',
+    'weibo': 'https://weibo.com/',
+}
 
 
-def post_content(result, state):
+def post_parts(result, state):
     variants = result.get('variants', [])
     if not variants:
         return None
     index = max(0, min(state.get('form_caption_variant', 0), len(variants) - 1))
     draft = variants[index]
     prefix = f'form_draft_{index}_'
-    return '\n\n'.join(state.get(prefix + key, ' '.join(draft[key]) if key == 'hashtags' else draft[key])
-                         for key in ('title', 'caption', 'hashtags'))
+    return tuple(state.get(prefix + key, ' '.join(draft[key]) if key == 'hashtags' else draft[key])
+                 for key in ('title', 'caption', 'hashtags'))
 
 
-def export_images(result, demo=False):
-    plan = result.get('text_plan', {})
-    platform = plan.get('platform', DEFAULT_PLATFORM)
+def post_content(result, state):
+    parts = post_parts(result, state)
+    return '\n\n'.join(parts) if parts else None
+
+
+def export_images(result, *, platform=None):
+    active_platform = platform or result.get('text_plan', {}).get('platform', DEFAULT_PLATFORM)
     settings = result.get('image_settings', {})
-    if settings.get('platform') != platform:
-        settings = {'ratio': PLATFORM_PROFILES[platform]['recommendations']['default_ratio'], 'fit': 'pad'}
-    photos = ordered_photos(plan, result.get('photos', []))
+    ratio = settings['ratio'] if settings.get('platform') == active_platform else (
+        PLATFORM_PROFILES[active_platform]['recommendations']['default_ratio'])
+    fit = settings.get('fit', 'crop')
+    photos = post_photos(result)
     if photos:
-        return [adapt_photo(p['image'], settings['ratio'], settings['fit']) for p in photos]
+        return [adapt_photo(photo['image'], ratio, fit) for photo in photos]
     image = result.get('image')
-    if image is None:
-        return []
-    if demo:
-        from wuzhen_demo import _fitted_visual
-        return [_fitted_visual(result)]
-    if result.get('image_source') == 'local_upload':
-        image = adapt_photo(image, settings['ratio'], settings['fit'])
-    return [image]
+    return [adapt_photo(image, ratio, fit)] if image is not None else []
 
 
-def make_post_package(text, images, platform):
-    """Fixed filenames; no credentials, user paths, or source photo metadata."""
+def has_concept_images(result):
+    sources = ('bundled_ai_concept', 'ai_generated')
+    return (result.get('image_source') in sources
+            or any(photo.get('source') in sources for photo in post_photos(result)))
+
+
+def make_post_package(text, images, platform, *, concept=False):
+    """Fixed filenames, photo order and images with source metadata stripped."""
     output = BytesIO()
     with ZipFile(output, 'w', compression=ZIP_DEFLATED) as archive:
         archive.writestr('caption.txt', text)
         for index, image in enumerate(images, 1):
             data = BytesIO()
-            # A fresh RGB canvas strips EXIF and other source metadata.
-            from PIL import Image
             clean = Image.new('RGB', image.size)
             clean.paste(image.convert('RGB'))
             clean.save(data, format='PNG')
             archive.writestr(f'images/{index:02d}.png', data.getvalue())
-        archive.writestr('README.txt', 'Manual publishing / 手动发布\n' + CREATOR_URLS[platform] +
-                         '\nReview the caption and media, sign in on the official platform, upload images in order, paste caption, then publish there.\n'
-                         '请核对内容，在官方平台登录，按顺序上传图片，粘贴文案并确认发布。\n'
-                         'No post has been published by Paeleap. / 本工具未自动发布。')
+
+        if images:
+            upload_steps = ('After reviewing the content, sign in to the official platform, upload images in order, '
+                            'paste the caption and publish.\n'
+                            '核对内容后，在官方平台登录，按顺序上传图片，粘贴文案并发布。')
+        else:
+            upload_steps = ('Review and copy the caption from caption.txt. Paste it into the official platform; '
+                            'add images there if the post format requires them.\n'
+                            '核对并复制 caption.txt 中的文案，粘贴到官方平台。若该图文类型需要图片，请在平台添加。')
+        if concept:
+            upload_steps += ('\nThis package includes concept imagery. Label it where required.\n'
+                             '此包包含概念图，请按平台要求标注。')
+        archive.writestr('README.txt', 'Manual publishing / 手动发布\n' + CREATOR_URLS[platform]
+                         + '\n' + upload_steps + '\n未自动发布。 / No post has been published by Paeleap.')
     return output.getvalue()
 
 
-def render_publishing(result, label, lang, *, demo=False):
-    import streamlit as st
-    text = post_content(result, st.session_state)
-    if text is None:
-        return
-    platform = result.get('text_plan', {}).get('platform', DEFAULT_PLATFORM)
+def render_publishing(parts, images, platform, label, lang, *, concept=False):
+    text = '\n\n'.join(parts)
     name = platform_label(platform, lang)
-    images = export_images(result, demo=demo)
-    st.markdown('### ' + label('Publish to ' + name, '发布到' + name))
-    st.caption(label('Download your post and finish on the official platform. No account linking needed.',
-                     '下载图文后，在官方平台完成发布。无需绑定账号。'))
-    with st.expander(label('Copy caption', '复制文案')):
-        st.code(text, language=None)
-    st.download_button(label('Download post (.zip)', '下载图文（ZIP）'),
-                       make_post_package(text, images, platform),
-                       file_name=f'paeleap_{platform}_post.zip', mime='application/zip',
-                       key='publish_bundle', width='stretch')
-    st.caption(label('Unzip, upload images in order, and paste the caption.',
-                     '解压后按顺序上传图片，再粘贴文案。'))
-    if not images and platform in ('xiaohongshu', 'douyin'):
-        st.info(label('Add an image in the Image step to publish.', '请先在配图步骤添加图片。'))
-    if result.get('image_source') in ('bundled_ai_concept', 'ai_generated') or demo:
-        st.caption(label('Review AI concept images and label generated content where required.',
-                         '请核对 AI 概念图，并按要求标注生成内容。'))
-    digest = sha256(text.encode('utf-8') + platform.encode('utf-8'))
+    rows = [
+        (all(part.strip() for part in parts),
+         label('Title, caption and tags are ready', '标题、正文和标签已就绪'),
+         label('Review the title, caption and tags', '请检查标题、正文和标签')),
+        (bool(images),
+         label(f'{len(images)} photos · Cover set' if len(images) != 1 else '1 photo · Cover set',
+               f'{len(images)} 张照片 · 已设置封面'),
+         label('Text-only post' if platform == 'weibo' else 'Add a cover in Media',
+               '当前仅含文案' if platform == 'weibo' else '请在配图中添加封面')),
+    ]
+    for ready, done, pending in rows:
+        mark = '<span class="delivery-status-mark" aria-hidden="true">✓</span>' if ready else (
+            '<span class="delivery-status-mark pending" aria-hidden="true">–</span>')
+        st.html(f'<p class="delivery-status-row">{mark}<span>{escape(done if ready else pending)}</span></p>')
+
+    digest = sha256((platform + '\0' + text).encode('utf-8'))
     for image in images:
         digest.update(str(image.size).encode('ascii'))
         digest.update(image.tobytes())
-    review = st.checkbox(label('I have reviewed the caption, facts, images and usage rights.',
-                               '我已核对文案、事实、图片及使用权。'), key='publish_review_' + digest.hexdigest())
-    # PAELEAP_DIRECT_PLATFORM_LINKS_V1
-    # Navigation is not a publishing action: it must not require media or review.
-    web_urls = {
-        'xiaohongshu': 'https://www.xiaohongshu.com/explore',
-        'douyin': 'https://www.douyin.com/',
-        'weibo': 'https://weibo.com/',
-    }
-    st.link_button(label('Open ' + name + ' to publish', '前往' + name + '发布'),
-                   CREATOR_URLS[platform], type='primary', width='stretch')
-    if web_urls[platform] != CREATOR_URLS[platform]:
-        st.link_button(label('Open ' + name + ' website', '打开' + name + '网页版'),
-                       web_urls[platform], width='stretch')
-    st.caption(label('Opens the official platform in a new tab. On mobile, open the app if your browser offers it. No content is uploaded automatically; review and publish there.',
-                     '在新标签页打开官方平台。手机端如浏览器提示，可打开客户端。不会自动上传内容，请在平台核对并确认发布。'))
-    with st.expander(label('Account security', '账号安全')):
-        st.write(label('Paeleap does not connect to your account or request passwords, QR codes, cookies or tokens. Sign in and confirm publication only on the official platform.',
-                       'Paeleap 不绑定账号，也不收集密码、登录二维码、Cookie 或令牌。请仅在官方平台登录并确认发布。'))
-        st.caption(label('Direct publishing requires approved API permissions and secure OAuth integration. Opening the platform does not publish the post.',
-                         '直接发布需要官方 API 授权和安全的 OAuth 集成。打开平台不代表已发布。'))
+    with st.container(key='delivery_review_check'):
+        st.checkbox(label('I checked the destination details and image usage rights.',
+                          '我已核对景点信息和图片使用权'), key='publish_review_' + digest.hexdigest())
+
+    with st.container(key='delivery_export_actions'):
+        st.download_button(label('Download post ZIP', '下载图文 ZIP'),
+                           lambda: make_post_package(text, images, platform, concept=concept),
+                           file_name=f'paeleap_{platform}_post.zip', mime='application/zip',
+                           key='publish_bundle', type='primary', on_click='ignore', width='stretch')
+        copy_control(data={'text': text, 'label': label('Copy caption', '复制文案'),
+                           'copied': label('Caption copied', '文案已复制'),
+                           'manual': label('Press Ctrl or Command + C to copy', '按 Ctrl 或 Command + C 复制')},
+                     key='delivery_copy')
+    link = label(f'Open {name} creator center', f'打开{name}创作中心')
+    st.html(f'<a class="delivery-creator-link" href="{CREATOR_URLS[platform]}" target="_blank" '
+            f'rel="noopener noreferrer">{escape(link)} <span aria-hidden="true">↗</span></a>')
+    st.html('<p class="delivery-publish-note">' + label('Upload and publish on the official platform.',
+                                                     '在官方平台上传并发布。') + '</p>')
