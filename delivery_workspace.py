@@ -1,4 +1,4 @@
-"""Layout shared only by Media and Review & export."""
+"""Shared creator workspace framing and Review & export layout."""
 from html import escape
 
 import streamlit as st
@@ -9,8 +9,8 @@ from publishing import WEB_URLS, CREATOR_URLS, export_images, has_concept_images
 from ui_results import render_results
 
 
-def render_draft_heading(plan, label):
-    title = escape(plan.get('attraction') or label('Current post', '当前图文'))
+def render_draft_heading(plan, label, *, destination=None):
+    title = escape(plan.get('attraction') or destination or label('Current post', '当前图文'))
     saved = ''
     if plan:
         detail = label('Saved in the current session', '已保存到当前会话')
@@ -22,8 +22,14 @@ def render_draft_heading(plan, label):
 
 
 def render_delivery_footer(workspace, label, go_to, *, has_copy):
+    if workspace == 'text' and not has_copy:
+        return
     with st.container(key='delivery_footer', horizontal=True, vertical_alignment='center'):
-        if workspace == 'image':
+        if workspace == 'text':
+            st.button(label('Next: Media', '下一步：配图'), key='caption_to_image',
+                      on_click=go_to, args=('image',), icon=':material/arrow_forward:',
+                      icon_position='right', type='primary')
+        elif workspace == 'image':
             st.button(label('Back: Caption', '上一步：文案'), key='workflow_back',
                       on_click=go_to, args=('text',), type='tertiary')
             st.button(label('Next: Review & export', '下一步：核对与导出'), key='workflow_next',

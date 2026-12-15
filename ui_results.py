@@ -1,4 +1,4 @@
-"""Read-only workspace results and editable Preview, sharing durable draft keys."""
+"""Workspace results and text editors that share durable draft keys."""
 from html import escape
 from io import BytesIO
 from zipfile import ZipFile
@@ -13,15 +13,10 @@ def render_results(workspace, field, label, t, lang, *, export_platform=None, ex
     result = st.session_state.get('result', {})
     variants = result.get('variants', [])
     if workspace == 'text':
-        st.markdown('### ' + label('Caption results', '文案结果'))
-        with st.container(key='ref_caption_post'):
+        with st.container(key='caption_editor'):
             attraction = result.get('text_plan', {}).get('attraction') or st.session_state.get('place') or st.session_state.get('example') or ''
-            st.markdown('<div class="post-masthead"><span class="avatar">p.</span><div>' +
-                        label('PAELEAP Travel Notes', 'PAELEAP 旅行手记') + '<small>' + escape(str(attraction)) + '</small></div></div>', unsafe_allow_html=True)
-            if result.get('image') is not None:
-                st.image(result['image'], width='stretch', caption=t['image'] if result.get('image_source') == 'ai_generated' else None)
-            else:
-                st.markdown('<div class="ref-photo-placeholder">' + label('Add photos in the Image step', '在图片步骤添加配图') + '</div>', unsafe_allow_html=True)
+            st.html('<div class="caption-byline"><span aria-hidden="true">p.</span><div>' +
+                    label('PAELEAP Travel Notes', 'PAELEAP 旅行手记') + '<small>' + escape(str(attraction)) + '</small></div></div>')
             title_label = label('Title', '标题')
             body_label = label('Caption', '正文')
             tags_label = label('Hashtags', '话题标签')
@@ -29,19 +24,18 @@ def render_results(workspace, field, label, t, lang, *, export_platform=None, ex
                 index = min(st.session_state.get('form_caption_variant', 0), len(variants) - 1)
                 draft = variants[index]
                 field(st.text_input, f'draft_{index}_title', draft['title'],
-                      label=title_label, label_visibility='collapsed')
+                      label=title_label)
                 field(st.text_area, f'draft_{index}_caption', draft['caption'],
-                      label=body_label, label_visibility='collapsed', height=240)
+                      label=body_label, height=262)
                 field(st.text_input, f'draft_{index}_hashtags', ' '.join(draft['hashtags']),
-                      label=tags_label, label_visibility='collapsed')
+                      label=tags_label)
             else:
-                st.text_input(title_label, key='empty_caption_title', disabled=True, label_visibility='collapsed',
+                st.text_input(title_label, key='empty_caption_title', disabled=True,
                               placeholder=label('Your title appears here after generation', '生成后在此显示标题'))
-                st.text_area(body_label, key='empty_caption_body', disabled=True,
-                             label_visibility='collapsed', height=240,
+                st.text_area(body_label, key='empty_caption_body', disabled=True, height=262,
                              placeholder=label('Fill in the form, then select Generate Caption.',
                                                '填写左侧资料后，点击「生成文案」。'))
-                st.text_input(tags_label, key='empty_caption_tags', disabled=True, label_visibility='collapsed',
+                st.text_input(tags_label, key='empty_caption_tags', disabled=True,
                               placeholder=label('Hashtags appear here', '生成后在此显示话题标签'))
         return
 

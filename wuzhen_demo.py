@@ -133,10 +133,9 @@ def _caption_html(caption):
     return ''.join(paragraphs)
 
 
-def render_caption_result(result, field, label, lang, go_to):
+def render_caption_result(result, field, label, lang):
     brief = result['text_plan']
     saved_platform = brief['platform']
-    st.markdown('### ' + label('Caption results', '文案结果'))
     platform = st.segmented_control(
         label('Preview platform', '预览平台'), list(PLATFORM_PROFILES),
         default=saved_platform, required=True,
@@ -166,21 +165,16 @@ def render_caption_result(result, field, label, lang, go_to):
                    platform_label(saved_platform, lang))
 
     with st.container(key='wuzhen_caption_actions'):
-        edit, _, next_step = st.columns([1, 1.3, 1.4], wrap=False)
-        with edit:
-            edit_label = label('Edit caption', '编辑文案')
-            if platform == saved_platform:
-                with st.popover(edit_label, width='stretch'):
-                    field(st.text_input, f'draft_{index}_title', title, label=label('Title', '标题'))
-                    field(st.text_area, f'draft_{index}_caption', caption, label=label('Caption', '正文'),
-                          height=220)
-                    field(st.text_input, f'draft_{index}_hashtags', hashtags,
-                          label=label('Hashtags', '话题标签'))
-            else:
-                st.button(edit_label, disabled=True, width='stretch')
-        with next_step:
-            st.button(label('Next: Image', '下一步：配图'), key='caption_to_image',
-                      on_click=go_to, args=('image',), type='primary', width='stretch')
+        edit_label = label('Edit caption', '编辑文案')
+        if platform == saved_platform:
+            with st.popover(edit_label):
+                field(st.text_input, f'draft_{index}_title', title, label=label('Title', '标题'))
+                field(st.text_area, f'draft_{index}_caption', caption, label=label('Caption', '正文'),
+                      height=220)
+                field(st.text_input, f'draft_{index}_hashtags', hashtags,
+                      label=label('Hashtags', '话题标签'))
+        else:
+            st.button(edit_label, disabled=True)
 
 
 def _fitted_visual(result):

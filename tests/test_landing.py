@@ -106,6 +106,7 @@ def test_caption_versions_keep_edits_in_the_new_results_panel():
 def test_reference_photo_follows_the_generated_destination():
     app = AppTest.from_file(str(ROOT / 'app.py')).run()
     app.button(key='enter_studio').click().run()
+    assert not any('<div class="ref-photo-placeholder">' in block.value for block in app.markdown)
     app.button(key='generate_caption').click().run()
     # Photos are now uploaded in the Image workspace rather than a reference popover.
     # Inject a local photo as existing state, then exercise destination changes via the UI.
@@ -116,6 +117,7 @@ def test_reference_photo_follows_the_generated_destination():
                   image_source='local_upload', image_plan={'attraction': '乌镇西栅'})
     app.session_state['result'] = result
     app.selectbox(key='input_category').select('自然景观').run()
+    assert not app.get('imgs')
     result = app.session_state['result']
     assert result['text_plan']['attraction'] == '乌镇西栅'
     assert result['image_plan']['attraction'] == '乌镇西栅'

@@ -8,7 +8,7 @@ import streamlit as st
 from dotenv import load_dotenv
 from ui_workspaces import render_navigation
 from ui_results import render_results
-from input_fields import render_input_fields
+from input_fields import CUSTOM, render_input_fields
 from platform_profiles import DEFAULT_PLATFORM, platform_label
 from offline_studio import preserve_inputs, has_draft_edits, create_offline_preview
 from studio_state import save_caption_output, retain_legacy_plans
@@ -175,8 +175,8 @@ if not st.session_state.get('show_studio', False):
 if 'next_workspace' in st.session_state:
     st.session_state['workspace'] = st.session_state.pop('next_workspace')
 st.session_state['workspace'] = st.session_state.get('workspace', 'text')
-show_demo_receipt = demo_mode and st.session_state.get('wuzhen_published_platform')
-delivery = st.session_state['workspace'] in ('image', 'preview') and not show_demo_receipt
+published_platform = st.session_state.get('wuzhen_published_platform')
+show_demo_receipt = demo_mode and published_platform
 from landing import asset_data
 platform_icon_css = ''.join(
     '--platform-' + name + ':url("' + asset_data('assets/platform-icons/' + filename) + '");'
@@ -184,7 +184,7 @@ platform_icon_css = ''.join(
                            ('douyin', 'douyin-note.svg'), ('weibo', 'weibo.svg'))
 )
 st.html('<style>' + (Path(__file__).parent / 'creator.css').read_text(encoding='utf-8') +
-        ('' if delivery else (Path(__file__).parent / 'flow.css').read_text(encoding='utf-8')) +
+        ((Path(__file__).parent / 'flow.css').read_text(encoding='utf-8') if show_demo_receipt else '') +
         (Path(__file__).parent / 'reference_layout.css').read_text(encoding='utf-8') +
         '</style>')
 with st.container(key='creator_header'):
@@ -192,7 +192,7 @@ with st.container(key='creator_header'):
     with bar_left:
         header_cn = st.session_state.get('language', '中文') == '中文'
         product_name = '文旅社媒内容创作工具' if header_cn else 'Tourism content studio'
-        if delivery:
+        if not show_demo_receipt:
             product_name = '文旅创作台' if header_cn else 'Creator Studio'
         with st.container(key='creator_brand', horizontal=True, vertical_alignment='center', gap='small'):
             st.button('返回首页' if header_cn else 'Return home', key='home_logo', on_click=return_home,
@@ -220,8 +220,7 @@ def complete_demo_publish(platform):
     st.session_state['wuzhen_published_platform'] = platform
 
 
-published_platform = st.session_state.get('wuzhen_published_platform')
-if demo_mode and published_platform:
+if show_demo_receipt:
     platform_name = platform_label(published_platform, lang)
     with st.container(key='wuzhen_publish_page', horizontal_alignment='center'):
         with st.container(key='wuzhen_publish_receipt', border=True, width=480,
@@ -236,7 +235,7 @@ if demo_mode and published_platform:
     st.stop()
 
 
-workspace = render_navigation(cn, delivery=delivery)
+workspace = render_navigation(cn)
 if 'result' in st.session_state:
     retain_legacy_plans(st.session_state['result'])
 selected_platform = st.session_state.get('platform', DEFAULT_PLATFORM)
@@ -246,11 +245,15 @@ if saved_plan and saved_plan.get('platform', DEFAULT_PLATFORM) != selected_platf
     st.warning(label(
         'Platform changed. Your saved draft is still for ' + platform_label(saved_plan.get('platform', DEFAULT_PLATFORM), lang) + '. Return to Caption and generate again to update it; your edits are kept.',
         '发布平台已改变，当前草稿仍属于' + platform_label(saved_plan.get('platform', DEFAULT_PLATFORM), lang) + '。请回文案页重新生成；手动修改会保留。'))
-if workspace == 'text':
-    with st.container(key='ref_caption_layout'):
-        input_column, result_column = st.columns([1.85, 1], gap='large')
-        with input_column:
-            with st.container(border=True, key='brief_card'):
+from delivery_workspace import render_delivery_footer, render_draft_heading, render_review_workspace
+
+st.html(Path(__file__).with_name('delivery.css'))
+with st.container(key='studio_delivery'):
+    if workspace == 'text':
+        caption_heading = st.container()
+        with st.container(key='caption_workspace'):
+            input_column, result_column = st.columns([.59, .41], gap=None)
+            with input_column, st.container(border=True, key='brief_card'):
                 brief = render_input_fields(lang, start_blank=demo_mode)
                 if st.session_state.get('pending_offline_brief') != brief:
                     st.session_state.pop('pending_offline_brief', None)
@@ -279,28 +282,24 @@ if workspace == 'text':
                             st.rerun()
                         except Exception as exc:
                             st.error(safe_error(exc, lang))
-        with result_column:
-            with st.container(border=True, key='copy_results_card'):
+            with result_column, st.container(border=True, key='caption_results'):
+                st.html('<h2 class="delivery-panel-title">' + label('Caption results', '文案结果') + '</h2>')
                 result = st.session_state.get('result', {})
                 if demo_draft and result.get('variants'):
-                    wuzhen_demo.render_caption_result(result, field, label, lang, go_to)
+                    wuzhen_demo.render_caption_result(result, field, label, lang)
                 else:
                     render_results(workspace, field, label, t, lang)
-                    if result.get('variants'):
-                        st.button(label('Next: Image', '下一步：配图'), key='caption_to_image',
-                                  on_click=go_to, args=('image',), width='stretch')
-
-if delivery:
-    from delivery_workspace import render_delivery_footer, render_draft_heading, render_review_workspace
-
-    st.html(Path(__file__).with_name('delivery.css'))
-    with st.container(key='studio_delivery'):
+        with caption_heading:
+            example = st.session_state.get('example')
+            destination = st.session_state.get('place', '').strip() if example == CUSTOM else example
+            render_draft_heading(saved_plan, label, destination=destination)
+    else:
         render_draft_heading(saved_plan, label)
         if workspace == 'image':
             from image_workspace import render_image_workspace
             render_image_workspace(field, label, lang, demo=demo_draft)
         else:
             render_review_workspace(field, label, t, lang, demo=demo_draft, simulate=complete_demo_publish)
-        render_delivery_footer(workspace, label, go_to, has_copy=bool(st.session_state.get('result', {}).get('variants')))
+    render_delivery_footer(workspace, label, go_to, has_copy=bool(st.session_state.get('result', {}).get('variants')))
 
 # PAELEAP_REFERENCE_LAYOUT_V1

@@ -20,7 +20,7 @@ def navigate(a, workspace):
 
 def test_offline_generation_navigation_and_input_persistence(studio):
     a=studio
-    assert a.radio(key='workspace').options == ['Caption','Image','Preview']
+    assert a.radio(key='workspace').options == ['1 Caption', '2 Media', '3 Review & export']
     assert not a.sidebar.radio
     a.selectbox(key='text_style').select('活泼').run()
     a.selectbox(key='target_audience').select('亲子家庭').run()
@@ -35,7 +35,7 @@ def test_offline_generation_navigation_and_input_persistence(studio):
     assert a.selectbox(key='text_style').value == '活泼'
     assert a.selectbox(key='target_audience').value == '亲子家庭'
     a.radio(key='language').set_value('中文').run()
-    assert a.radio(key='workspace').options == ['文案','图片','预览']
+    assert a.radio(key='workspace').options == ['1 文案', '2 配图', '3 核对与导出']
     assert a.selectbox(key='text_style').value == '活泼'
 
 def test_preview_edits_survive_and_regeneration_requires_explicit_replace(studio):
@@ -104,12 +104,11 @@ def test_generation_failure_keeps_existing_preview(studio, monkeypatch):
     assert a.session_state['result']['variants'] == original
     assert len(a.error)==1 and not a.exception
 
-def test_workspace_navigation_keeps_preview_without_caption_next_button(studio):
+def test_workspace_footer_advances_from_a_generated_caption(studio):
     a=studio
-    assert all(button.key != 'workflow_next' for button in a.button)
+    assert all(button.key != 'caption_to_image' for button in a.button)
     a.button(key='generate_caption').click().run()
-    assert all(button.key != 'workflow_next' for button in a.button)
-    a.radio(key='workspace').set_value('image').run()
+    a.button(key='caption_to_image').click().run()
     assert a.radio(key='workspace').value == 'image'
     assert a.button(key='generate_image').disabled
     a.button(key='workflow_next').click().run()

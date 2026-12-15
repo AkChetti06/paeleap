@@ -1,4 +1,4 @@
-/* Approved desktop Media and Review & export screens. The marker is absent elsewhere. */
+/* Approved desktop workspace shell. The welcome screen has no workspace marker. */
 body:has(.st-key-studio_delivery) {
   --delivery-gutter: clamp(24px, 2.865vw, 44px);
   --delivery-ink: #101b39;
@@ -218,6 +218,142 @@ body:has(.st-key-studio_delivery) .block-container > [data-testid="stVerticalBlo
   margin: 0 !important;
   padding: 0 !important;
 }
+
+.st-key-caption_workspace {
+  --caption-panel-height: clamp(650px, calc(100dvh - 320px), 704px);
+}
+.st-key-caption_workspace [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-brief_card) {
+  display: grid !important;
+  grid-template-columns: minmax(0, .585fr) minmax(0, .415fr);
+  gap: 22px !important;
+  align-items: stretch !important;
+}
+.st-key-caption_workspace [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-brief_card)
+> [data-testid="stColumn"] {
+  display: flex;
+  flex-direction: column;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.st-key-caption_workspace [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-brief_card)
+> [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] {
+  flex: 1 0 auto;
+}
+.st-key-studio_delivery .st-key-caption_workspace :is(.st-key-brief_card, .st-key-caption_results) {
+  min-height: var(--caption-panel-height) !important;
+  justify-content: flex-start !important;
+  padding: 17px 31px 18px !important;
+  gap: 14px !important;
+  border: 1px solid var(--delivery-line) !important;
+  border-radius: 12px !important;
+  background: var(--delivery-paper) !important;
+  box-shadow: none !important;
+}
+.st-key-caption_workspace .st-key-caption_editor { gap: 20px !important; }
+.st-key-studio_delivery .st-key-caption_workspace .st-key-highlights_group {
+  gap: 8px !important;
+}
+.st-key-studio_delivery .st-key-caption_workspace .st-key-brief_card .creator-section {
+  font-size: 28px !important;
+  font-weight: 720 !important;
+  line-height: 1.25 !important;
+  color: var(--delivery-ink) !important;
+}
+.st-key-studio_delivery .st-key-caption_workspace .st-key-brief_card .creator-section small {
+  margin-top: 4px !important;
+  font-size: 16px !important;
+  color: var(--delivery-muted) !important;
+}
+.st-key-studio_delivery .st-key-caption_workspace .st-key-brief_card .creator-section-details {
+  margin-top: 9px !important;
+  padding-top: 16px !important;
+  border-top-color: var(--delivery-line) !important;
+}
+.st-key-studio_delivery .st-key-caption_workspace .st-key-platform [data-testid="stRadioOption"] {
+  min-height: 56px !important;
+  border-width: 1px !important;
+  border-radius: 10px !important;
+}
+.st-key-studio_delivery .st-key-caption_workspace .st-key-platform [data-testid="stRadioOption"] p {
+  font-size: 16px !important;
+}
+.st-key-studio_delivery .st-key-caption_workspace .st-key-platform [data-testid="stRadioOption"]:has(input:checked) {
+  border-color: var(--delivery-blue) !important;
+  background: var(--delivery-selected) !important;
+}
+.st-key-studio_delivery .st-key-caption_workspace .st-key-brief_card :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) [role="group"] {
+  min-height: 43px !important;
+  border-color: var(--delivery-line) !important;
+}
+.st-key-studio_delivery .st-key-caption_workspace .st-key-brief_card :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) [role="group"]:focus-within {
+  border-color: var(--delivery-blue) !important;
+}
+.st-key-studio_delivery .st-key-caption_workspace [data-testid="stExpander"] summary {
+  min-height: 42px !important;
+  font-weight: 550;
+}
+.st-key-studio_delivery .st-key-caption_workspace .st-key-generate_caption button {
+  min-height: 45px !important;
+  border-radius: 9px !important;
+}
+.st-key-studio_delivery .st-key-caption_workspace .st-key-generate_caption button p { font-size: 18px !important; }
+.st-key-studio_delivery .st-key-caption_workspace .st-key-generate_caption button:disabled {
+  opacity: .55;
+}
+.caption-byline {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  color: var(--delivery-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+.caption-byline > span {
+  display: grid;
+  flex: 0 0 56px;
+  height: 56px;
+  place-items: center;
+  background: #e8eee6;
+  border-radius: 50%;
+  color: #52634f;
+  font: 700 29px Georgia, serif;
+}
+.caption-byline small {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+  font-weight: 450;
+  color: var(--delivery-muted);
+}
+.st-key-caption_editor [data-testid="stWidgetLabel"] p {
+  color: var(--delivery-ink);
+  font-size: 16px !important;
+  font-weight: 700;
+}
+.st-key-studio_delivery .st-key-caption_workspace .st-key-caption_editor :is(input, textarea) {
+  color: var(--delivery-ink);
+  font-size: 16px !important;
+  line-height: 1.55;
+}
+.st-key-caption_editor :is([data-testid="stTextInputRootElement"], [data-testid="stTextAreaRootElement"]) {
+  border-color: var(--delivery-line);
+  border-radius: 9px;
+}
+.st-key-caption_editor :is([data-testid="stTextInputRootElement"], [data-testid="stTextAreaRootElement"]):focus-within {
+  border-color: var(--delivery-blue);
+}
+.st-key-caption_editor [data-testid="stTextInputRootElement"] { min-height: 46px; }
+.st-key-studio_delivery .st-key-caption_editor textarea { resize: vertical; }
+@media (max-width: 860px) {
+  .st-key-caption_workspace { --caption-panel-height: 0px; }
+  .st-key-caption_workspace [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-brief_card) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .st-key-studio_delivery .st-key-caption_workspace :is(.st-key-brief_card, .st-key-caption_results) {
+    padding-inline: 18px !important;
+  }
+}
+
 .st-key-delivery_materials .st-key-delivery_add {
   margin: 26px 0 20px;
 }
@@ -878,7 +1014,7 @@ body:has(.st-key-studio_delivery) .st-key-delivery_crop_bar input[role="combobox
 }
 .st-key-delivery_export_actions > [data-testid="stVerticalBlock"] { gap: 18px !important; }
 body:has(.st-key-studio_delivery) .st-key-studio_delivery
-:is(.st-key-publish_bundle, .st-key-workflow_next) button[kind="primary"] {
+:is(.st-key-publish_bundle, .st-key-workflow_next, .st-key-caption_to_image) button[kind="primary"] {
   background: #084be9 !important;
   color: #fff !important;
   border: 1px solid #084be9 !important;
@@ -887,11 +1023,11 @@ body:has(.st-key-studio_delivery) .st-key-studio_delivery
   padding: 8px 22px !important;
 }
 body:has(.st-key-studio_delivery) .st-key-studio_delivery
-:is(.st-key-publish_bundle, .st-key-workflow_next) button[kind="primary"]:not(:disabled):hover { background: #003bbf !important; }
+:is(.st-key-publish_bundle, .st-key-workflow_next, .st-key-caption_to_image) button[kind="primary"]:not(:disabled):hover { background: #003bbf !important; }
 body:has(.st-key-studio_delivery) .st-key-studio_delivery
 :is(.st-key-publish_bundle, .st-key-workflow_next) button[kind="primary"]:disabled { opacity: .45; }
 body:has(.st-key-studio_delivery) .st-key-studio_delivery
-:is(.st-key-publish_bundle, .st-key-workflow_next) button[kind="primary"] p {
+:is(.st-key-publish_bundle, .st-key-workflow_next, .st-key-caption_to_image) button[kind="primary"] p {
   font-size: 22px !important;
   font-weight: 550 !important;
   color: white !important;
@@ -952,6 +1088,19 @@ body:has(.st-key-studio_delivery) .st-key-studio_delivery
   padding: 13px var(--delivery-gutter);
   margin: 16px calc(-1 * var(--delivery-gutter)) 0 !important;
   background: #f2f5fb;
+}
+.st-key-delivery_footer:has(.st-key-caption_to_image) {
+  min-height: 74px !important;
+  justify-content: flex-end !important;
+  margin-top: 0 !important;
+  background: transparent;
+}
+body:has(.st-key-studio_delivery) .st-key-studio_delivery .st-key-caption_to_image button[kind="primary"] {
+  min-width: 240px;
+  min-height: 45px !important;
+}
+body:has(.st-key-studio_delivery) .st-key-studio_delivery .st-key-caption_to_image button[kind="primary"] p {
+  font-size: 19px !important;
 }
 body:has(.st-key-studio_delivery) .st-key-studio_delivery .st-key-workflow_back button {
   padding: 8px 2px !important;
