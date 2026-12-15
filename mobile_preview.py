@@ -5,6 +5,46 @@ from delivery_components import preview_url
 from platform_profiles import platform_label
 
 
+_DOUYIN_PAGER = """
+<script>
+(() => {
+  const gallery = document.querySelector('.delivery-douyin-gallery');
+  const slides = gallery?.querySelector('.delivery-phone-slides');
+  const pager = gallery?.querySelector('.delivery-douyin-pager');
+  if (!slides || !pager || !pager.hidden) return;
+
+  const [previous, next] = pager.querySelectorAll('button');
+  const number = pager.querySelector('output');
+  const total = slides.children.length;
+
+  function current() {
+    const page = Math.round(slides.scrollLeft / (slides.clientWidth || 1));
+    return Math.min(total - 1, Math.max(0, page));
+  }
+
+  function showPage() {
+    const index = current();
+    const position = `${index + 1} / ${total}`;
+    if (number.textContent !== position) number.textContent = position;
+    previous.setAttribute('aria-disabled', String(index === 0));
+    next.setAttribute('aria-disabled', String(index === total - 1));
+  }
+
+  for (const button of [previous, next]) {
+    button.addEventListener('click', () => {
+      if (button.getAttribute('aria-disabled') === 'true') return;
+      slides.scrollLeft = (current() + Number(button.value)) * slides.clientWidth;
+      showPage();
+    });
+  }
+  slides.addEventListener('scroll', showPage, {passive: true});
+  pager.hidden = false;
+  showPage();
+})();
+</script>
+"""
+
+
 def _text(value):
     return escape(str(value or '')).replace('\r\n', '\n').replace('\r', '\n').replace('\n', '<br>')
 
@@ -35,25 +75,25 @@ def mobile_markup(platform, title, caption, hashtags, images, *, cn=False, ai=Fa
 
     name = platform_label(platform, '中文' if cn else 'English')
     phone_name = tr('Mobile post simulation', '手机图文模拟预览')
-    post_type = tr(' · Image post', ' · 图文')
-    header = f'<header class="delivery-phone-header">{escape(name + post_type)}</header>'
     headline = f'<h3 class="delivery-phone-title">{_text(title)}</h3>'
     body = f'<div class="delivery-phone-caption">{_text(caption)}</div>'
     tags = f'<p class="delivery-phone-tags">{_text(hashtags)}</p>'
 
-    if not images:
+    total = len(images)
+    if not total:
         media = '<div class="delivery-phone-empty">' + tr('No image added', '尚未添加配图') + '</div>'
     else:
-        total = len(images)
         slides = []
         for number, image in enumerate(images, 1):
             alt = tr(f'Photo {number} of {total}', f'第 {number} 张照片，共 {total} 张')
-            count = f'<span aria-hidden="true">{number}/{total}</span>' if total > 1 and platform != 'weibo' else ''
+            count = (f'<span aria-hidden="true">{number}/{total}</span>'
+                     if total > 1 and platform == 'xiaohongshu' else '')
             src = preview_url(image, (620, 830))
             slides.append(f'<figure><img draggable="false" alt="{alt}" src="{src}">{count}</figure>')
 
         if platform == 'weibo':
-            media = '<div class="delivery-phone-grid">' + ''.join(slides) + '</div>'
+            grid_columns = 1 if total == 1 else 2 if total in (2, 4) else 3
+            media = f'<div class="delivery-phone-grid delivery-phone-grid--{grid_columns}">' + ''.join(slides) + '</div>'
         else:
             tab_stop = ' tabindex="0"' if total > 1 else ''
             hint = tr('Photo gallery. Scroll sideways for more.', '图集，可左右滚动。')
@@ -62,10 +102,30 @@ def mobile_markup(platform, title, caption, hashtags, images, *, cn=False, ai=Fa
     credit = '<p class="delivery-phone-credit">' + tr(
         'Includes concept imagery', '含概念图') + '</p>' if images and ai else ''
     if platform == 'xiaohongshu':
-        return _xiaohongshu_post(phone_name, headline, body, tags, media, credit, cn=cn, photo_count=len(images))
+        return _xiaohongshu_post(phone_name, headline, body, tags, media, credit, cn=cn, photo_count=total)
+
+    header = f'<header class="delivery-full-post-header">{escape(name)}{tr(" · Post preview", " · 预览")}</header>'
+    byline = ('<div class="delivery-full-post-byline"><span aria-hidden="true">P</span>'
+              + tr('PAELEAP Travel Notes', 'PAELEAP 旅行手记') + '</div>')
+    copy = f'<section class="delivery-full-post-copy">{headline}{body}{tags}</section>'
+    script = ''
     if platform == 'weibo':
-        layout = headline + body + media + tags
+        layout = byline + copy + media + credit
+        actions = tr(('Repost', 'Comment', 'Like'), ('转发', '评论', '点赞'))
     else:
-        layout = media + headline + body + tags
+        if total > 1:
+            media = (
+                f'<div class="delivery-douyin-gallery">{media}'
+                '<div class="delivery-douyin-pager" hidden>'
+                f'<button type="button" value="-1" aria-label="{tr("Previous photo", "上一张图片")}">‹</button>'
+                f'<output aria-live="polite">1 / {total}</output>'
+                f'<button type="button" value="1" aria-label="{tr("Next photo", "下一张图片")}">›</button>'
+                '</div></div>')
+            script = _DOUYIN_PAGER
+        layout = media + byline + copy + credit
+        actions = tr(('Like', 'Comment', 'Save', 'Share'), ('点赞', '评论', '收藏', '分享'))
+    action_row = ''.join(f'<span>{action}</span>' for action in actions)
+    actions_label = tr('Post interactions preview', '图文互动示意')
     return (f'<article class="delivery-phone delivery-phone--{platform}" aria-label="{phone_name}">'
-            f'{header}<div class="delivery-phone-content" tabindex="0">{layout}{credit}</div></article>')
+            f'{header}{layout}<footer class="delivery-full-post-actions" aria-label="{actions_label}">'
+            f'{action_row}</footer></article>{script}')

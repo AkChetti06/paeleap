@@ -1,4 +1,4 @@
-"""Regressions for multi-image generation and the Xiaohongshu preview."""
+"""Regressions for multi-image generation and the mobile post previews."""
 from pathlib import Path
 
 from PIL import Image
@@ -6,6 +6,7 @@ from streamlit.testing.v1 import AppTest
 
 import image_workspace
 import zao_image
+from delivery_components import preview_url
 from mobile_preview import mobile_markup
 from publishing import export_images
 
@@ -62,7 +63,7 @@ def test_generation_appends_pages_and_cover_reorder_delete_update_export(monkeyp
         (255, 255, 0), (255, 0, 0), (0, 128, 0), (0, 0, 255)]
 
 
-def test_xiaohongshu_preview_includes_all_post_content_and_other_platforms_keep_their_markup():
+def test_xiaohongshu_preview_includes_all_post_content():
     landscape = Image.new('RGB', (64, 36), 'blue')
     xhs = mobile_markup('xiaohongshu', '乌镇', '开头\n最后一段', '#水乡', [landscape, landscape], cn=True)
     assert 'PAELEAP 旅行手记' in xhs
@@ -71,7 +72,24 @@ def test_xiaohongshu_preview_includes_all_post_content_and_other_platforms_keep_
     assert '#水乡' in xhs
     assert '左右滑动查看图片' in xhs
     assert xhs.index('delivery-phone-slides') < xhs.index('delivery-xhs-copy') < xhs.index('<footer')
-    for platform in ('douyin', 'weibo'):
-        markup = mobile_markup(platform, 'Title', 'Text', '#tags', [landscape])
-        assert 'delivery-phone-content' in markup
-        assert 'delivery-xhs-' not in markup
+
+
+def test_douyin_and_weibo_previews_include_the_full_post_and_preserve_photo_order():
+    photos = [Image.new('RGB', (64, 36), color) for color in ('green', 'blue', 'red', 'yellow')]
+    content = ('水乡旅行', '第一段\n\n最后一段 <正文>', '#水乡 #旅行', photos)
+    douyin = mobile_markup('douyin', *content, cn=True, ai=True)
+    weibo = mobile_markup('weibo', *content, cn=True, ai=True)
+
+    for markup in (douyin, weibo):
+        assert 'delivery-phone-content' not in markup
+        assert markup.count('<figure>') == 4
+        positions = [markup.index(preview_url(image, (620, 830))) for image in photos]
+        assert positions == sorted(positions)
+        assert '水乡旅行' in markup
+        assert '第一段<br><br>最后一段 &lt;正文&gt;' in markup
+        assert '#水乡 #旅行' in markup
+        assert '含概念图' in markup
+
+    assert douyin.index('delivery-phone-slides') < douyin.index('delivery-full-post-copy')
+    assert '上一张图片' in douyin and '下一张图片' in douyin and '1 / 4' in douyin
+    assert weibo.index('delivery-full-post-copy') < weibo.index('delivery-phone-grid--2') < weibo.index('<footer')

@@ -94,4 +94,5 @@ def render_review_workspace(field, label, translations, lang, *, demo=False, sim
         render_publishing(parts, images, platform, label, lang, concept=concept)
 
     with phone:
-        st.html(mobile_markup(platform, *parts, images, cn=lang == '中文', ai=concept))
+        st.html(mobile_markup(platform, *parts, images, cn=lang == '中文', ai=concept),
+                unsafe_allow_javascript=platform == 'douyin' and len(images) > 1)

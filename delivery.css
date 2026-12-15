@@ -501,21 +501,6 @@ body:has(.st-key-studio_delivery) .st-key-delivery_crop_bar input[role="combobox
   overflow: hidden;
   padding: 0 8px 8px;
 }
-.delivery-phone--douyin {
-  background: #171e2e;
-  color: #fff;
-}
-.delivery-phone-header {
-  min-height: 41px;
-  padding: 10px 11px 6px;
-  font-size: 16px;
-  font-weight: 650;
-}
-.delivery-phone-content {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
 .delivery-phone-slides {
   display: flex;
   overflow-x: auto;
@@ -547,13 +532,6 @@ body:has(.st-key-studio_delivery) .st-key-delivery_crop_bar input[role="combobox
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-.delivery-phone-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  padding: 12px 8px 4px;
-}
-.delivery-phone-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
 .delivery-phone-empty {
   background: #edf1f7;
   min-height: 114px;
@@ -580,9 +558,157 @@ body:has(.st-key-studio_delivery) .st-key-delivery_crop_bar input[role="combobox
 .delivery-phone-caption { color: #32435e; }
 .delivery-phone-tags { color: #415e97; }
 .delivery-phone-credit { font-size: 12px !important; color: var(--delivery-muted); }
-.delivery-phone--douyin :is(.delivery-phone-title, .delivery-phone-caption, .delivery-phone-tags, .delivery-phone-credit) {
-  color: #eef3ff !important;
+.delivery-phone:is(.delivery-phone--douyin, .delivery-phone--weibo) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+  padding: 0;
+  border-radius: 22px;
+  color: var(--post-ink);
 }
+.delivery-phone--douyin {
+  --post-ink: #f8f8f8;
+  --post-muted: #c0c0c0;
+  --post-line: #333;
+  --post-avatar: #292929;
+  --post-topic: #f0da9b;
+  background: #101010;
+  border-color: #292929;
+}
+.delivery-phone--weibo {
+  --post-ink: #222;
+  --post-muted: #666;
+  --post-line: #eee;
+  --post-avatar: #f8eee4;
+  --post-topic: #9d4509;
+  background: #fff;
+}
+.delivery-full-post-header {
+  border-bottom: 1px solid var(--post-line);
+  padding: 11px 16px;
+  text-align: center;
+  color: var(--post-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.delivery-full-post-byline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.delivery-full-post-byline > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 50%;
+  background: var(--post-avatar);
+  font: 600 17px Georgia, serif;
+}
+.delivery-full-post-copy { padding: 12px 16px 14px; }
+.delivery-full-post-copy .delivery-phone-title {
+  color: var(--post-ink) !important;
+  margin: 0 0 6px !important;
+}
+.delivery-full-post-copy .delivery-phone-caption {
+  color: var(--post-ink);
+  margin: 0 !important;
+  line-height: 1.7 !important;
+}
+.delivery-full-post-copy .delivery-phone-tags {
+  color: var(--post-topic);
+  margin: 10px 0 0 !important;
+}
+.delivery-phone:is(.delivery-phone--douyin, .delivery-phone--weibo) .delivery-phone-credit {
+  color: var(--post-muted);
+  margin: 0 16px 12px !important;
+}
+.delivery-full-post-actions {
+  display: flex;
+  justify-content: space-around;
+  gap: 6px;
+  border-top: 1px solid var(--post-line);
+  padding: 12px 16px;
+  color: var(--post-muted);
+  font-size: 13px;
+}
+.delivery-phone--douyin .delivery-phone-slides {
+  background: #000;
+  border-radius: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #737373 #171717;
+}
+.delivery-phone--douyin .delivery-phone-slides::-webkit-scrollbar {
+  display: block;
+  height: 5px;
+}
+.delivery-phone--douyin .delivery-phone-slides:focus-visible {
+  outline-color: #fff;
+  outline-offset: -3px;
+}
+.delivery-phone--douyin .delivery-phone-slides img {
+  height: auto;
+  object-fit: contain;
+}
+.delivery-phone--douyin .delivery-phone-empty {
+  background: #1a1a1a;
+  color: var(--post-muted);
+  border-radius: 0;
+}
+.delivery-douyin-pager:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--post-line);
+  color: var(--post-muted);
+}
+.delivery-douyin-pager output {
+  min-width: 4ch;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.delivery-douyin-pager button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--post-ink);
+  font: 25px / 1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.delivery-douyin-pager button[aria-disabled="true"] { color: #858585; cursor: default; }
+.delivery-douyin-pager button:not([aria-disabled="true"]):is(:hover, :active) { background: #292929; }
+.delivery-douyin-pager button:focus-visible { outline-color: #fff; }
+.delivery-phone-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 0 16px 15px;
+}
+.delivery-phone-grid--1 { grid-template-columns: minmax(0, 1fr); }
+.delivery-phone-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.delivery-phone-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #f4f4f4;
+}
+.delivery-phone-grid--1 img { aspect-ratio: auto; }
+.delivery-phone--weibo .delivery-phone-empty { margin: 0 16px 15px; }
 
 .delivery-phone--xiaohongshu {
   max-width: 390px;
